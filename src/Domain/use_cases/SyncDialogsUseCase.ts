@@ -15,9 +15,9 @@ export class SyncDialogsUseCase extends BaseUseCase<boolean, boolean> {
 
   private callBackExecute: CallBackFunction<boolean> | undefined;
 
-  private timer1Id: NodeJS.Timer | undefined;
+  private timer1Id: ReturnType<typeof setTimeout> | undefined;
 
-  private timer2Id: NodeJS.Timer | undefined;
+  private timer2Id: ReturnType<typeof setTimeout> | undefined;
 
   private timerId: NodeJS.Timeout | null = null;
 
@@ -170,7 +170,7 @@ export class SyncDialogsUseCase extends BaseUseCase<boolean, boolean> {
   override release() {
     super.release();
     if (this.timerId) {
-      clearInterval(this.timerId as NodeJS.Timeout);
+      clearInterval(this.timerId);
     }
   }
 }

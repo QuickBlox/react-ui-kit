@@ -109,6 +109,8 @@ export class RemoteDataSource implements IRemoteDataSource {
   private joinStatusMap: Map<string, boolean> = new Map();
   private joinCheckInterval: NodeJS.Timeout | null = null;
   private processedDialogs = new Set<string>();
+  // CSAMPLES-4138: group dialogs with is_join_required===0 (join must be skipped).
+  private skipJoinDialogs = new Set<string>();
   private userCache: Map<string, RemoteUserDTO> = new Map();
   private userCachePreloadInterval: NodeJS.Timeout | null = null;
 
@@ -427,6 +429,8 @@ export class RemoteDataSource implements IRemoteDataSource {
 
   public resetProcessedDialogs(): void {
     this.processedDialogs.clear();
+    // CSAMPLES-4138: reset the join-skip cache with the rest of per-session state.
+    this.skipJoinDialogs.clear();
   }
 
   public async disconnectAndLogoutUser() {
@@ -905,6 +909,48 @@ export class RemoteDataSource implements IRemoteDataSource {
     }
   }
 
+  /**
+   * CSAMPLES-4138: single source of truth for the "is join required" rule.
+   * is_join_required === 0 => skip join. undefined/null/1 => join (legacy).
+   * SIDE EFFECT: when an explicit flag is passed, caches the skip decision in
+   * skipJoinDialogs so later flag-less call sites (sendMessage) can reuse it.
+   * @param dialogId target group dialog id.
+   * @param isJoinRequired server flag when known (variant B); omit to fall back
+   *   to the skipJoinDialogs cache (variant A).
+   */
+  private isJoinRequiredForDialog(
+    dialogId: string,
+    isJoinRequired?: number | null,
+  ): boolean {
+    if (isJoinRequired !== undefined && isJoinRequired !== null) {
+      // B: explicit flag wins — remember the skip decision for flag-less callers.
+      if (isJoinRequired === 0) {
+        this.skipJoinDialogs.add(dialogId);
+      } else {
+        this.skipJoinDialogs.delete(dialogId);
+      }
+      return isJoinRequired !== 0;
+    }
+    if (this.skipJoinDialogs.has(dialogId)) {
+      return false; // A: cache filled during getDialogs / prior typing.
+    }
+    return true; // fallback: unknown dialog → join (legacy behavior).
+  }
+
+  /**
+   * CSAMPLES-4138: join wrapper that respects the "is join required" rule.
+   * Pass isJoinRequired when the flag is known at the call site.
+   */
+  private async joinGroupDialogIfRequired(
+    dialogId: string,
+    isJoinRequired?: number | null,
+  ): Promise<void> {
+    if (!this.isJoinRequiredForDialog(dialogId, isJoinRequired)) {
+      return; // skip join
+    }
+    await this.joinGroupDialog(dialogId);
+  }
+
   //version 0.5.0-beta.11,12,14
   private startJoinRetryProcess(): void {
     if (this.joinCheckInterval) return;
@@ -988,7 +1034,11 @@ export class RemoteDataSource implements IRemoteDataSource {
         if (newDTO.type === DialogType.group && !this.processedDialogs.has(newDTO.id)) {
           this.processedDialogs.add(newDTO.id);
 
-          if (!this.joinStatusMap.has(newDTO.id)) {
+          // CSAMPLES-4138: skip join when the server flag says it's not required.
+          if (!this.isJoinRequiredForDialog(newDTO.id, newDTO.is_join_required)) {
+            // isJoinRequiredForDialog already cached the skip; never enters joinStatusMap.
+            this.skipJoinDialogs.add(newDTO.id);
+          } else if (!this.joinStatusMap.has(newDTO.id)) {
             this.joinStatusMap.set(newDTO.id, false);
             joinDialogIds.push(newDTO.id);
           }
@@ -1629,7 +1679,11 @@ export class RemoteDataSource implements IRemoteDataSource {
 
     if (dialogDTO.type === DialogType.group) {
       if (!this.joinStatusMap.has(dialogDTO.id)) {
-        await this.joinGroupDialog(dialogDTO.id);
+        // CSAMPLES-4138: respect the join flag (known here from the DTO).
+        await this.joinGroupDialogIfRequired(
+          dialogDTO.id,
+          dialogDTO.is_join_required,
+        );
       }
       // await QBJoinGroupDialog(dialogDTO.id).catch(() => {
       //   throw new RemoteDataSourceException(
@@ -1763,7 +1817,8 @@ export class RemoteDataSource implements IRemoteDataSource {
       // if (!this.joinStatusMap.has(dto.dialogId)) {
       //   await this.joinGroupDialog(dto.dialogId);
       // }
-      await this.joinGroupDialog(dto.dialogId);
+      // CSAMPLES-4138: no dialog flag here — rely on the skipJoinDialogs cache.
+      await this.joinGroupDialogIfRequired(dto.dialogId);
       const dialogJid = QB.chat.helpers.getRoomJidFromDialogId(dto.dialogId);
       try {
         qbMessageId = await QBChatSendMessage(dialogJid, qbEntity);

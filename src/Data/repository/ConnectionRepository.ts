@@ -3,7 +3,7 @@ import { stringifyError } from '../../utils/parse';
 import { getQB } from '../../qb-api-calls';
 
 export default class ConnectionRepository extends SubscriptionPerformer<boolean> {
-  private timerId: NodeJS.Timeout | null = null; // Используем Timeout вместо Timer
+  private timerId: ReturnType<typeof setInterval> | undefined;
 
   private _needInit: boolean;
 
@@ -97,7 +97,8 @@ export default class ConnectionRepository extends SubscriptionPerformer<boolean>
 
   public stopKeepAlive() {
     if (this.timerId) {
-      clearTimeout(this.timerId);
+      clearInterval(this.timerId);
+      this.timerId = undefined;
     }
   }
 

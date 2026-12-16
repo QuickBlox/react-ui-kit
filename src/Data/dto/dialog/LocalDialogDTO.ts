@@ -25,6 +25,9 @@ export class LocalDialogDTO {
 
   public photo: string;
 
+  // CSAMPLES-4138: persisted join flag (0 = skip join, 1/undefined/null = join).
+  public isJoinRequired?: number | null;
+
   constructor() {
     this.id = '';
     this.type = 0;
@@ -38,5 +41,6 @@ export class LocalDialogDTO {
     this.unreadMessageCount = 0;
     this.name = '';
     this.photo = '';
+    this.isJoinRequired = undefined;
   }
 }

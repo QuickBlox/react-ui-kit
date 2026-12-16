@@ -60,6 +60,10 @@ export class DialogRemoteDTOMapper implements IMapper {
       dialog.name = DialogRemoteDTOMapper.getDialogName(dialogEntity);
 
       dialog.photo = DialogRemoteDTOMapper.getPhoto(dialogEntity) || '';
+
+      // CSAMPLES-4138: carry the join flag back into the remote DTO
+      // (needed by the typing path, where the DTO is built from a local entity).
+      dialog.is_join_required = (dialogEntity as GroupDialogEntity).isJoinRequired;
     } catch (e) {
       console.log('MAPPER ERROR for entity: ', JSON.stringify(entity));
     }
@@ -148,6 +152,8 @@ export class DialogRemoteDTOMapper implements IMapper {
             dialog.name,
             formatPhotoUrl(),
           );
+          // CSAMPLES-4138: propagate the join flag into the domain entity.
+          (entity as GroupDialogEntity).isJoinRequired = dialog.is_join_required;
           break;
         default:
           return Promise.reject(

@@ -51,6 +51,9 @@ export class DialogLocalDTOMapper implements IMapper {
 
     dialog.photo = DialogLocalDTOMapper.getPhoto(dialogEntity);
 
+    // CSAMPLES-4138: persist the join flag into local storage.
+    dialog.isJoinRequired = (dialogEntity as GroupDialogEntity).isJoinRequired;
+
     return Promise.resolve(dialog as TResult);
   }
 
@@ -116,6 +119,8 @@ export class DialogLocalDTOMapper implements IMapper {
           dialog.name,
           dialog.photo,
         );
+        // CSAMPLES-4138: restore the join flag read from local storage.
+        (entity as GroupDialogEntity).isJoinRequired = dialog.isJoinRequired;
         break;
       default:
         return Promise.reject(

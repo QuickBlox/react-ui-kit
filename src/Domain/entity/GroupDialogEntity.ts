@@ -28,6 +28,9 @@ export class GroupDialogEntity implements DialogEntity {
 
   photo: string | null;
 
+  // CSAMPLES-4138: 0 = join not required (skip join), 1/undefined/null = join (legacy).
+  isJoinRequired?: number | null;
+
   constructor(
     customData: CustomDataEntity,
     id: string,

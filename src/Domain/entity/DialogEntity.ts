@@ -12,4 +12,6 @@ export interface DialogEntity {
   lastMessage: LastMessageEntity;
   unreadMessageCount: number;
   customData: CustomDataEntity;
+  // CSAMPLES-4138: 0 = join not required (skip join), 1/undefined/null = join (legacy).
+  isJoinRequired?: number | null;
 }

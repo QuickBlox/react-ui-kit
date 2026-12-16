@@ -67,3 +67,10 @@ $desktop-main-container-item-center-width: 720px;
     display: block;
   }
 }
+
+@media only screen and (max-width: 430px) {
+
+  .desktop-layout-main-container {
+    display: block;
+  }
+}

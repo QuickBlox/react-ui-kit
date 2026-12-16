@@ -164,6 +164,8 @@ export class DialogDTOMapper implements IDTOMapper {
           dto.name = qbDialog.name;
           dto.photo = qbDialog.photo === null ? '' : qbDialog.photo;
           dto.participantsIds = qbDialog.occupants_ids;
+          // CSAMPLES-4138: carry the server "is join required" flag into the DTO.
+          dto.is_join_required = qbDialog.is_join_required;
           break;
         default:
           dto.id = qbDialog._id;
