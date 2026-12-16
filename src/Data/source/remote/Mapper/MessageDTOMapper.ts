@@ -14,6 +14,16 @@ type DtoValidator<T> = {
 };
 
 export class MessageDTOMapper implements IDTOMapper {
+  private static normalizeUidToString(
+    uid: string | number | undefined,
+  ): string | undefined {
+    if (uid === undefined || uid === null) {
+      return undefined;
+    }
+
+    return String(uid);
+  }
+
   // eslint-disable-next-line class-methods-use-this
   fromDTO<TArg, TResult>(dto: TArg): Promise<TResult> {
     const messageDTO: RemoteMessageDTO = dto as RemoteMessageDTO;
@@ -46,20 +56,24 @@ export class MessageDTOMapper implements IDTOMapper {
   ) {
     const result: ChatMessageAttachmentEntity[] = qbAtts.map((item) => {
       const QB = getQB();
+      const normalizedUid = MessageDTOMapper.normalizeUidToString(item.uid);
+      const normalizedUrl = normalizedUid
+        ? QB.content.privateUrl(normalizedUid)
+        : undefined;
       const newItem: ChatMessageAttachmentEntity = {
         id: item.id,
         name: item.name,
         size: item.size,
         type: item.type,
-        uid: item.uid,
-        url: item.uid && QB.content.privateUrl(item.uid),
+        uid: normalizedUid,
+        url: normalizedUrl,
         file: {
           id: item.id,
           name: item.name,
           size: item.size,
           type: item.type,
-          uid: item.uid || '',
-          url: item.uid && QB.content.privateUrl(item.uid),
+          uid: normalizedUid || '',
+          url: normalizedUrl,
         },
       };
       const messageParts = MessageDTOMapper.getMessageParts(qbMessage);
@@ -73,11 +87,16 @@ export class MessageDTOMapper implements IDTOMapper {
         newItem.name = messageParts[1];
         // eslint-disable-next-line prefer-destructuring
         newItem.type = messageParts[3];
-        newItem.url = newItem.uid && QB.content.privateUrl(newItem.uid);
+        const parsedUid = MessageDTOMapper.normalizeUidToString(newItem.uid);
+
+        newItem.uid = parsedUid;
+        newItem.url = parsedUid ? QB.content.privateUrl(parsedUid) : undefined;
         if (newItem.file) {
-          newItem.file.uid = newItem.uid;
+          newItem.file.uid = parsedUid || '';
           newItem.file.name = newItem.name;
-          newItem.file.url = newItem.uid && QB.content.privateUrl(newItem.uid);
+          newItem.file.url = parsedUid
+            ? QB.content.privateUrl(parsedUid)
+            : undefined;
           newItem.file.type = newItem.type;
         }
       }
@@ -143,7 +162,6 @@ export class MessageDTOMapper implements IDTOMapper {
         console.error(e);
       }
 
-
       dto.id = qbMessage._id;
       dto.dialogId = qbMessage.chat_dialog_id;
       dto.message = qbMessage.message; // MessageDTOMapper.formatMessage(qbMessage.message);
@@ -200,21 +218,20 @@ export class MessageDTOMapper implements IDTOMapper {
   //     size: attachment.size || 0,
   //   };
   // }
-    public static convertAttachment(
-        attachment: ChatMessageAttachmentEntity,
-    ): ChatMessageAttachment {
-        return {
-            id: attachment.id.toString(),
-            uid: attachment.uid?.toString() || '',
-            type: attachment.type.toString(),
-            url: attachment.url?.toString() || '',
-            name: attachment.name?.toString() || '',
-            size: attachment.size?.toString() || '',
-        } as ChatMessageAttachment;
-    }
+  public static convertAttachment(
+    attachment: ChatMessageAttachmentEntity,
+  ): ChatMessageAttachment {
+    return {
+      id: attachment.id.toString(),
+      uid: attachment.uid?.toString() || '',
+      type: attachment.type.toString(),
+      url: attachment.url?.toString() || '',
+      name: attachment.name?.toString() || '',
+      size: attachment.size?.toString() || '',
+    } as ChatMessageAttachment;
+  }
 
-
-    public static convertToQBChatNewMessage(
+  public static convertToQBChatNewMessage(
     messages: RemoteMessageDTO[],
   ): QBChatMessage[] {
     return messages.map((message) => {
